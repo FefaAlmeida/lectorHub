@@ -6,14 +6,15 @@ import {
  VStack,
  Stack,
  Button,
+ Icon,
 } from "@chakra-ui/react";
 import { FiArrowRight } from "react-icons/fi";
 import FadeIn from "@/components/ui/fade-in";
+import { PRIMARY_COLOR, PRIMARY_HOVER } from "@/components/cliente/tema";
 
 const EASE = "cubic-bezier(0.16, 1, 0.3, 1)";
-const ACCENT = "#7A3131"; // vinho
-
-// SVG decorativo de livro aberto (minimalista, em linha)
+// Mesmo vinho do resto do sistema. A landing usava #7A3131, um tom só dela.
+const ACCENT = PRIMARY_COLOR;
 
 export default function Cta() {
  return (
@@ -61,16 +62,16 @@ export default function Cta() {
         borderBottomLeftRadius="36px"
         borderBottomRightRadius="6px"
         p={{ base: 10, md: 20 }}
-        spacing={8}
+        gap={8}
         textAlign="center"
-        boxShadow="0 25px 60px -15px rgba(122, 49, 49, 0.12), 0 0 0 1px rgba(0,0,0,0.02)"
+        boxShadow="0 25px 60px -15px rgba(74, 14, 23, 0.12), 0 0 0 1px rgba(0,0,0,0.02)"
         transition={`transform 0.55s ${EASE}, box-shadow 0.55s ${EASE}`}
         _hover={{
          transform: "translateY(-4px)",
          boxShadow:
-          "0 30px 70px -15px rgba(122, 49, 49, 0.25), 0 0 0 1px rgba(0,0,0,0.05)",
+          "0 30px 70px -15px rgba(74, 14, 23, 0.25), 0 0 0 1px rgba(0,0,0,0.05)",
         }}
-        sx={{
+        css={{
          "@media (prefers-reduced-motion: reduce)": {
           transform: "none !important",
           transition: "none !important",
@@ -82,7 +83,7 @@ export default function Cta() {
          w="56px"
          h="4px"
          borderRadius="full"
-         bgGradient={`linear(to-r, ${ACCENT}, #B54545)`}
+         bg={ACCENT}
          mb={-2}
         />
 
@@ -95,7 +96,7 @@ export default function Cta() {
          color="gray.900"
          fontFamily="Georgia, 'Source Serif Pro', ui-serif, serif"
         >
-         Pronto para elevar sua leitura?
+         Pronto para sua próxima leitura?
         </Heading>
 
         <Text
@@ -104,11 +105,12 @@ export default function Cta() {
          maxW="2xl"
          lineHeight="1.7"
         >
-         Junte-se a milhares de leitores que já descobriram o poder de um
-         ambiente digital focado em imersão.
+        Crie sua conta para navegar pelo acervo, ler as avaliações da
+        comunidade e pedir livros emprestados pelo site — com o prazo de
+        devolução sempre à vista.
         </Text>
 
-        <Stack direction={{ base: "column", sm: "row" }} spacing={4} pt={2}>
+        <Stack direction={{ base: "column", sm: "row" }} gap={4} pt={2}>
          {/* Botão primário — acento vinho */}
          <Button
           as="a"
@@ -121,24 +123,23 @@ export default function Cta() {
           borderRadius="full"
           fontWeight="medium"
           fontSize="md"
-          rightIcon={<FiArrowRight />}
           transition={`all 0.4s ${EASE}`}
           _hover={{
-           bg: "#8B3A3A",
+           bg: PRIMARY_HOVER,
            transform: "scale(1.04)",
-           boxShadow: "0 12px 40px -12px rgba(122, 49, 49, 0.5)",
+           boxShadow: "0 12px 40px -12px rgba(74, 14, 23, 0.5)",
           }}
           _active={{
            transform: "scale(0.97)",
           }}
-          sx={{
+          css={{
            "@media (prefers-reduced-motion: reduce)": {
             transform: "none !important",
             transition: "none !important",
            },
           }}
          >
-          Cadastre-se
+          Cadastre-se <Icon as={FiArrowRight} ml={2} />
          </Button>
 
          {/* Botão secundário — outline com tom vinho */}
@@ -157,14 +158,14 @@ export default function Cta() {
           fontSize="md"
           transition={`all 0.4s ${EASE}`}
           _hover={{
-           bg: "rgba(122, 49, 49, 0.06)",
+           bg: "rgba(74, 14, 23, 0.06)",
            transform: "scale(1.04)",
-           borderColor: "#8B3A3A",
+           borderColor: PRIMARY_HOVER,
           }}
           _active={{
            transform: "scale(0.97)",
           }}
-          sx={{
+          css={{
            "@media (prefers-reduced-motion: reduce)": {
             transform: "none !important",
             transition: "none !important",

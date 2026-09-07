@@ -16,7 +16,7 @@ export default function RootLayout({ children }) {
    className="h-full w-full antialiased"
    suppressHydrationWarning
   >
-   <body className="min-h-full flex flex-col">
+   <body className="min-h-full flex flex-col" suppressHydrationWarning>
     <Provider>
      <Header />
      <main className="flex-1">{children}</main>

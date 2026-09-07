@@ -11,10 +11,15 @@ import { ehRotaAdmin } from "@/components/rotas";
 import { getPerfil, logoutUsuario } from "../../api";
 import { toaster } from "@/components/ui/toaster";
 import { RAIO } from "@/components/tema";
+import { PRIMARY_COLOR, PRIMARY_HOVER } from "@/components/cliente/tema";
 
 const EASE = [0.16, 1, 0.3, 1];
-const ACCENT = "#4A0E17";
-const ACCENT_SOFT = "rgba(122, 49, 49, 0.20)";
+// Vinho da marca, vindo do tema do cliente em vez de repetido aqui.
+const ACCENT = PRIMARY_COLOR;
+// Era rgba(122,49,49,.20) — o vinho antigo da landing (#7A3131) diluído. Os
+// anéis de foco e separadores saíam num tom que não existe em nenhum outro
+// lugar do sistema.
+const ACCENT_SOFT = "rgba(74, 14, 23, 0.20)";
 const BORDER = "#EFEBE3";
 
 // Páginas de autenticação usam layout de tela cheia — sem header em cima.
@@ -197,8 +202,10 @@ export default function Header() {
          fontSize="0.9rem"
          borderRadius={RAIO}
          px="1.1rem"
-         _hover={{ bg: "#641320" }}
-         _active={{ bg: "#4A0E17" }}
+         // Escurece no hover, como todo botão vinho do sistema. Aqui
+         // clareava (#641320), o único que ia na direção contrária.
+         _hover={{ bg: PRIMARY_HOVER }}
+         _active={{ bg: ACCENT }}
          onClick={() => {
           window.location.href = "/cadastrar";
          }}

@@ -10,29 +10,35 @@ import {
 } from "@chakra-ui/react";
 import { useState } from "react";
 import FadeIn from "@/components/ui/fade-in";
-import { FiEye, FiFeather, FiLayout } from "react-icons/fi";
+import { LuSearch, LuClock, LuStar } from "react-icons/lu";
+import { PRIMARY_COLOR } from "@/components/cliente/tema";
 
 const EASE = "cubic-bezier(0.16, 1, 0.3, 1)";
-const ACCENT = "#7A3131"; // vinho — usado só como acento pontual
+// Mesmo vinho do resto do sistema. A landing usava #7A3131, um tom só dela.
+const ACCENT = PRIMARY_COLOR;
 
+// A seção pergunta "por que usar", então cada cartão responde com o ganho — o
+// que muda para o leitor — e a descrição explica como o sistema entrega isso.
+// Antes os títulos nomeavam funcionalidades ("Busca no acervo", "Empréstimo
+// pelo site"), que é resposta para "o que tem", não para "por quê".
 const FEATURES = [
  {
-  icon: FiEye,
-  title: "Design invisível",
+  icon: LuSearch,
+  title: "Sem viagem perdida",
   desc:
-   "nossa interface foi projetada para não ser notada. sem botões piscando, sem excesso de cores. apenas você, a tela limpa e o texto.",
+   "O acervo mostra na hora o que está na estante e o que já foi emprestado. Você só vai até a biblioteca quando o livro está lá.",
  },
  {
-  icon: FiFeather,
-  title: "Curadoria artesanal",
+  icon: LuClock,
+  title: "O prazo não te pega de surpresa",
   desc:
-   "esqueça as recomendações genéricas de algoritmos. nosso acervo é rigorosamente selecionado por especialistas e críticos literários.",
+   "Cada empréstimo mostra quantos dias faltam para devolver. Você enxerga o atraso antes que ele bloqueie o seu próximo pedido.",
  },
  {
-  icon: FiLayout,
-  title: "Tipografia fluida",
+  icon: LuStar,
+  title: "Escolha pela opinião de quem leu",
   desc:
-   "fontes, contrastes e espaçamentos estudados cientificamente para reduzir a fadiga visual.",
+   "Notas e comentários de outros leitores, com selo para quem realmente pegou aquele livro emprestado.",
  },
 ];
 
@@ -58,19 +64,19 @@ function FeatureCard({ item }) {
    }
    boxShadow={
     hover
-     ? "0 24px 48px -24px rgba(122, 49, 49, 0.35)"
+     ? "0 24px 48px -24px rgba(74, 14, 23, 0.35)"
      : "0 1px 2px rgba(0,0,0,0.03)"
    }
    transition={`transform 0.55s ${EASE}, box-shadow 0.55s ${EASE}, border-color 0.4s ${EASE}`}
-   sx={{
+   css={{
     "@media (prefers-reduced-motion: reduce)": {
      transform: "none !important",
      transition: "none !important",
     },
    }}
   >
-   <VStack align="center" spacing={5}>
-    {/* Ícone centralizado */}
+   <VStack align="center" gap={5}>
+    {/* Ícone sempre em vinho — era cinza e só virava vinho no hover */}
     <Flex
      w={14}
      h={14}
@@ -79,7 +85,7 @@ function FeatureCard({ item }) {
      justify="center"
      border="1.5px solid"
      borderColor={hover ? ACCENT : "#E4DED2"}
-     color={hover ? ACCENT : "gray.900"}
+     color={ACCENT}
      transform={hover ? "scale(1.06)" : "scale(1)"}
      transition={`all 0.4s ${EASE}`}
     >
@@ -95,7 +101,6 @@ function FeatureCard({ item }) {
      transition={`width 0.45s ${EASE}`}
     />
 
-    {/* Título e descrição continuam à esquerda */}
     <Heading
      fontSize="xl"
      fontWeight="semibold"
@@ -105,7 +110,7 @@ function FeatureCard({ item }) {
      {item.title}
     </Heading>
 
-    <Text color="gray.600" lineHeight="tall" fontSize="md">
+    <Text color="gray.600" lineHeight="tall" fontSize="md" textAlign="center">
      {item.desc}
     </Text>
    </VStack>
@@ -124,9 +129,9 @@ export default function Features() {
    scrollMarginTop="80px"
   >
    <Container maxW="6xl">
-    <VStack spacing={20}>
+    <VStack gap={20}>
      <FadeIn>
-      <VStack spacing={4} textAlign="center" maxW="2xl" mx="auto" p={50}>
+      <VStack gap={4} textAlign="center" maxW="2xl" mx="auto" p={50}>
        <Heading
         fontSize={{ base: "3xl", md: "5xl" }}
         fontWeight="600"
@@ -134,21 +139,16 @@ export default function Features() {
         lineHeight={1}
         color={"gray.800"}
        >
-        Por que escolher nossa plataforma?
+        Por que usar o Lector Hub?
        </Heading>
        <Text color="gray.600" fontSize="lg" lineHeight="relaxed" mt={1}>
-        diferenciais pensados exclusivamente para quem leva a leitura a sério e
-        não abre mão de qualidade.
+        O que muda na sua rotina quando o acervo, os pedidos e os prazos de
+        devolução ficam todos num lugar só.
        </Text>
       </VStack>
      </FadeIn>
 
-     <SimpleGrid
-      columns={{ base: 1, md: 3 }}
-      spacing={{ base: 8, md: 10 }}
-      w="full"
-      gap={4}
-     >
+     <SimpleGrid columns={{ base: 1, md: 3 }} gap={{ base: 8, md: 10 }} w="full">
       {FEATURES.map((item, i) => (
        <FadeIn key={item.title} delay={0.12 * (i + 1)}>
         <FeatureCard item={item} />

@@ -118,6 +118,20 @@ class EmprestimoController {
             }
 
             const idEmprestimo = await EmprestimoModel.criarSolicitacao(idUsuario, idLivro);
+
+            // null = as regras deixaram de valer entre a checagem acima e a
+            // gravação (dois pedidos disparados ao mesmo tempo, ou o livro
+            // saindo da estante nesse intervalo). Reconsulta para dizer qual.
+            if (idEmprestimo === null) {
+                const atual = await verificarElegibilidade(idUsuario);
+                return res.status(409).json({
+                    sucesso: false,
+                    codigo: atual.codigo || 'PEDIDO_NAO_REGISTRADO',
+                    mensagem: atual.motivo || 'Não foi possível registrar o pedido. Atualize a página e tente de novo.',
+                    dados: atual
+                });
+            }
+
             const emprestimo = await EmprestimoModel.buscarPorId(idEmprestimo);
 
             return res.status(201).json({
@@ -164,7 +178,10 @@ class EmprestimoController {
                 return erro(res, 409, 'Só é possível cancelar solicitações que ainda estão pendentes.');
             }
 
-            await EmprestimoModel.atualizarStatus(id, 'CANCELADO');
+            const cancelou = await EmprestimoModel.atualizarStatus(id, 'CANCELADO', 'PENDENTE');
+            if (!cancelou) {
+                return erro(res, 409, 'Esta solicitação já não está mais pendente.');
+            }
 
             return res.status(200).json({
                 sucesso: true,
@@ -275,19 +292,36 @@ class EmprestimoController {
                 }
             }
 
-            await EmprestimoModel.atualizarStatus(id, status, prazoDias);
+            // Aprovar e devolver mexem no empréstimo E no livro; cada um faz
+            // isso numa transação só. Recusar não toca no livro — ele nunca saiu.
+            let mensagem = 'Status do empréstimo atualizado.';
 
-            // O livro sai da estante ao ser aprovado e volta ao ser devolvido.
-            // Recusar não mexe no livro: ele nunca saiu.
             if (status === 'EMPRESTADO') {
-                await livroModel.atualizarDisponibilidade(emprestimo.id_livro, false);
+                const { ok, recusados } = await EmprestimoModel.aprovar(id, prazoDias);
+                if (!ok) {
+                    return erro(res, 409, 'Este livro acabou de sair da estante. Atualize a lista.', 'LIVRO_INDISPONIVEL');
+                }
+                mensagem = recusados > 0
+                    ? `Empréstimo aprovado. ${recusados} ${recusados === 1 ? 'pedido pendente do mesmo livro foi recusado' : 'pedidos pendentes do mesmo livro foram recusados'}.`
+                    : 'Empréstimo aprovado.';
+
             } else if (status === 'DEVOLVIDO') {
-                await livroModel.atualizarDisponibilidade(emprestimo.id_livro, true);
+                const devolveu = await EmprestimoModel.registrarDevolucao(id);
+                if (!devolveu) {
+                    return erro(res, 409, 'Este empréstimo já não está em andamento. Atualize a lista.');
+                }
+                mensagem = 'Devolução registrada.';
+
+            } else {
+                const mudou = await EmprestimoModel.atualizarStatus(id, status, emprestimo.status);
+                if (!mudou) {
+                    return erro(res, 409, 'A situação deste empréstimo mudou. Atualize a lista.');
+                }
             }
 
             return res.status(200).json({
                 sucesso: true,
-                mensagem: 'Status do empréstimo atualizado.',
+                mensagem,
                 dados: await EmprestimoModel.buscarPorId(id)
             });
         } catch (error) {

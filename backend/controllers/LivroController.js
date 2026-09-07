@@ -188,9 +188,19 @@ export const livroController = {
             const livro = await livroModel.atualizar(id, resultado.dados);
             if (!livro) return erro(res, 404, 'Livro não encontrado.');
 
+            // Tirar o livro de circulação recusa os pedidos que estavam na
+            // fila dele. Deixados de pé, virariam pedidos impossíveis de
+            // aprovar — e cada um continuaria ocupando uma vaga do leitor.
+            let recusados = 0;
+            if (resultado.dados.disponivel === false) {
+                recusados = await EmprestimoModel.recusarPendentesDoLivro(id);
+            }
+
             return res.status(200).json({
                 sucesso: true,
-                mensagem: 'Livro atualizado com sucesso.',
+                mensagem: recusados > 0
+                    ? `Livro atualizado. ${recusados} ${recusados === 1 ? 'pedido pendente foi recusado' : 'pedidos pendentes foram recusados'}.`
+                    : 'Livro atualizado com sucesso.',
                 dados: livro
             });
         } catch (error) {
@@ -214,6 +224,20 @@ export const livroController = {
             const ativos = await EmprestimoModel.contarAtivosDoLivro(id);
             if (ativos > 0) {
                 return erro(res, 409, 'Este livro tem pedidos ou empréstimos em andamento e não pode ser excluído.', 'LIVRO_EM_USO');
+            }
+
+            // A FK de emprestimos.id_livro é ON DELETE RESTRICT: excluir um
+            // livro já emprestado alguma vez apagaria as devoluções
+            // registradas, o ranking de mais emprestados e o histórico de
+            // cada leitor. Se ele tem passado, fica no acervo.
+            const historico = await EmprestimoModel.contarHistoricoDoLivro(id);
+            if (historico > 0) {
+                return erro(
+                    res,
+                    409,
+                    `Este livro já foi emprestado ${historico} ${historico === 1 ? 'vez' : 'vezes'}. Excluí-lo apagaria esse histórico — edite a ficha ou marque-o como indisponível.`,
+                    'LIVRO_COM_HISTORICO'
+                );
             }
 
             await livroModel.excluir(id);

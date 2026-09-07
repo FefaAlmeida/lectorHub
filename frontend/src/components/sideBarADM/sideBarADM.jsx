@@ -144,7 +144,7 @@ export default function SideBarAdm() {
             Com altura fixa, o "Sair" caía abaixo da dobra e a coluna passava a
             ter barra de rolagem própria. */}
         <Flex justify="center" align="center" flex="1 1 auto" minH={0} maxH="252px" mb={7}>
-          <Box as="img" src="/logoLectorHub.png" alt="Logo Lector Hub" maxH="100%" maxW="100%" objectFit="contain" />
+          <Box as="img" src="/logoLectorHubTransparente.png" alt="Logo Lector Hub" maxH="100%" maxW="100%" objectFit="contain" />
         </Flex>
 
         {divisoria}
@@ -176,7 +176,7 @@ export default function SideBarAdm() {
       >
         <Flex align="center" justify="space-between" px={4} py={3}>
           <Flex align="center" gap={3}>
-            <Box as="img" src="/logoLectorHub.png" alt="Logo Lector Hub" w="36px" h="36px" objectFit="contain" />
+            <Box as="img" src="/logoLectorHubTransparente.png" alt="Logo Lector Hub" w="36px" h="36px" objectFit="contain" />
             <Text fontFamily="Georgia, serif" fontWeight="bold">
               Lector Hub
             </Text>

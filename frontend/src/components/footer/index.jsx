@@ -1,6 +1,7 @@
 "use client";
 
 import { Box, Flex, Text } from "@chakra-ui/react";
+import { PRIMARY_COLOR } from "@/components/cliente/tema";
 import { usePathname } from "next/navigation";
 import { ehRotaAdmin } from "@/components/rotas";
 
@@ -18,7 +19,7 @@ export default function Footer() {
   <Box
    as="footer"
    w="100%"
-   bg="#4A0E17"
+   bg={PRIMARY_COLOR}
    color="#e2e0c9"
    px={8}
    py={4}

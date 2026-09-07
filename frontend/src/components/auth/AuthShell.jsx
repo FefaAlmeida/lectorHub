@@ -4,28 +4,11 @@ import { Box, Flex } from "@chakra-ui/react";
 import Image from "next/image";
 import { RAIO } from "@/components/tema";
 
-// Moldura das telas de autenticação (login, cadastro, redefinir senha).
-//
-// Existe porque as três eram cópias com números diferentes em cada dimensão:
-// altura do cartão 650px numa e 700px na outra, painel do logo 300px x 280px,
-// padding "70px" x "40px 60px", título 42px x 38px. O resultado era cada tela
-// com um tamanho, e nenhuma se adaptando à altura da janela.
-//
-// Regras aqui:
-// - Altura é `minH`, nunca `h`: notebook de 768px não corta, monitor alto não
-//   deixa o cartão boiando com altura fixa.
-// - O logo tem teto em px; com `width: 100%` dentro de uma coluna de 50% ele
-//   crescia até ~575px e era cortado pelo `overflow: hidden`.
-// - Três degraus (base / md / xl) em vez de um salto só em `lg`: entre 992px e
-//   1150px as duas colunas ficavam espremidas.
+
 
 export const AUTH_BG = "#F8F5F0";
 export const AUTH_VINHO = "#4A0E17";
 
-// Fundo decorativo — restaurado exatamente como estava nas telas originais
-// (gradiente, manchas borradas, textura de pontos e as linhas de circuito).
-// A responsividade foi resolvida no cartão, não aqui: este bloco é só pintura,
-// fica atrás de tudo e é recortado pelo `overflow: hidden` do wrapper.
 function FundoDecorativo() {
   return (
   <Box
@@ -159,17 +142,9 @@ export default function AuthShell({ largura = "1150px", children }) {
       <Flex
         w="100%"
         maxW={largura}
-        // Era `h` fixo (650px no login, 700px no cadastro): em notebook de
-        // 768px o conteúdo não cabia e em monitor alto o cartão boiava.
-        // `minH` mantém a mesma presença e deixa crescer quando precisa.
-        // `m="auto"` no lugar de align="center" no pai: quando o conteúdo
-        // passa da altura da janela, o centralizado por flex corta o topo e
-        // não deixa rolar até ele. Com margem automática, centraliza quando
-        // cabe e rola normalmente quando não cabe.
+    
         m="auto"
-        // O piso de 650px só existe em tela alta. Regra única (min-height em
-        // vez de duas competindo) para não depender de ordem de precedência
-        // entre o style prop responsivo e a media query.
+   
         minH="auto"
         css={{ "@media (min-height: 1001px)": { minHeight: "650px" } }}
         bg="#FFFFFF"
@@ -198,8 +173,11 @@ export default function AuthShell({ largura = "1150px", children }) {
             maxW={{ base: "180px", lg: "300px" }}
             css={{ "@media (max-height: 1000px)": { maxWidth: "220px" } }}
           >
+            {/* Versão com canal alfa. O arquivo original é RGB sem alfa: o
+                vinho é pixel, não ausência de pixel, e a arte tem granulado e
+                sombra — sobre o vinho chapado do painel o retângulo aparecia. */}
             <Image
-              src="/logoLectorHub.png"
+              src="/logoLectorHubTransparente.png"
               alt="Lector Hub"
               width={350}
               height={350}

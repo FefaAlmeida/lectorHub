@@ -13,9 +13,11 @@ import {
 import { FiArrowRight } from "react-icons/fi";
 import FadeIn from "@/components/ui/fade-in";
 import { RAIO } from "@/components/tema";
+import { PRIMARY_COLOR, PRIMARY_HOVER } from "@/components/cliente/tema";
 
 const EASE = "cubic-bezier(0.16, 1, 0.3, 1)";
-const ACCENT = "#7A3131"; // vinho — acento pontual
+// Mesmo vinho do resto do sistema. A landing usava #7A3131, um tom só dela.
+const ACCENT = PRIMARY_COLOR;
 
 export default function Hero() {
  return (
@@ -57,11 +59,11 @@ export default function Hero() {
    >
     <Stack
      direction={{ base: "column", lg: "row" }}
-     spacing={16}
+     gap={16}
      align="center"
     >
      {/* Coluna de texto */}
-     <VStack align="flex-start" spacing={6} flex={1}>
+     <VStack align="flex-start" gap={6} flex={1}>
       {/* Badge refinada */}
       <FadeIn delay={0.1}>
        <Flex
@@ -82,7 +84,7 @@ export default function Hero() {
          letterSpacing="widest"
          textTransform="uppercase"
         >
-         nova experiência de leitura
+         Conheça o Lector Hub
         </Text>
        </Flex>
       </FadeIn>
@@ -93,7 +95,7 @@ export default function Hero() {
         w="48px"
         h="3px"
         borderRadius="full"
-        bgGradient={`linear(to-r, ${ACCENT}, #B54545)`}
+        bg={ACCENT}
         mb={-1}
        />
        <Heading
@@ -104,9 +106,9 @@ export default function Hero() {
         lineHeight="1.1"
         fontFamily="Georgia, 'Source Serif Pro', ui-serif, serif"
        >
-        Leia sem{" "}
+        Encontre e {" "}
         <Text as="span" display={{ base: "inline", md: "block" }}>
-         interrupções.
+         peça emprestado
         </Text>
        </Heading>
       </FadeIn>
@@ -114,8 +116,10 @@ export default function Hero() {
       {/* Descrição */}
       <FadeIn delay={0.3}>
        <Text fontSize="lg" color="gray.600" maxW="lg" lineHeight="relaxed">
-        redesenhamos a forma de consumir literatura. uma interface que
-        desaparece para que as palavras ganhem vida.
+        Explore o acervo, veja as opiniões de outros leitores e peça seu
+        empréstimo pelo site. A biblioteca aprova o pedido e você acompanha o
+        prazo de devolução sem precisar ligar nem passar lá para conferir se o
+        livro está na estante.
        </Text>
       </FadeIn>
 
@@ -130,27 +134,26 @@ export default function Hero() {
         color="white"
         px={8}
         h={14}
-        rightIcon={<Icon as={FiArrowRight} />}
         borderRadius="full"
         fontWeight="medium"
         fontSize="md"
         transition={`all 0.4s ${EASE}`}
         _hover={{
-         bg: "#8B3A3A",
+         bg: PRIMARY_HOVER,
          transform: "scale(1.04)",
-         boxShadow: "0 12px 40px -12px rgba(122, 49, 49, 0.5)",
+         boxShadow: "0 12px 40px -12px rgba(74, 14, 23, 0.5)",
         }}
         _active={{
          transform: "scale(0.97)",
         }}
-        sx={{
+        css={{
          "@media (prefers-reduced-motion: reduce)": {
           transform: "none !important",
           transition: "none !important",
          },
         }}
        >
-        conheça os benefícios
+        conheça os benefícios <Icon as={FiArrowRight} ml={2} />
        </Button>
       </FadeIn>
      </VStack>
@@ -170,7 +173,7 @@ export default function Hero() {
         borderBottomLeftRadius="48px"
         borderBottomRightRadius="6px"
         transform="rotate(3deg)"
-        boxShadow="0 24px 48px -24px rgba(122, 49, 49, 0.25)"
+        boxShadow="0 24px 48px -24px rgba(74, 14, 23, 0.25)"
        />
 
        {/* Container da imagem com hover sutil */}
@@ -178,14 +181,14 @@ export default function Hero() {
         position="relative"
         borderRadius={RAIO}
         overflow="hidden"
-        boxShadow="0 25px 60px -15px rgba(122, 49, 49, 0.2), 0 0 0 1px rgba(0,0,0,0.05)"
+        boxShadow="0 25px 60px -15px rgba(74, 14, 23, 0.2), 0 0 0 1px rgba(0,0,0,0.05)"
         transition={`transform 0.55s ${EASE}, box-shadow 0.55s ${EASE}`}
         _hover={{
          transform: "translateY(-6px) rotate(-0.3deg)",
          boxShadow:
-          "0 30px 70px -15px rgba(122, 49, 49, 0.35), 0 0 0 1px rgba(0,0,0,0.08)",
+          "0 30px 70px -15px rgba(74, 14, 23, 0.35), 0 0 0 1px rgba(0,0,0,0.08)",
         }}
-        sx={{
+        css={{
          "@media (prefers-reduced-motion: reduce)": {
           transform: "none !important",
           transition: "none !important",
@@ -193,7 +196,7 @@ export default function Hero() {
         }}
        >
         <Image
-         src="https://images.unsplash.com/photo-1544716278-e513176f20b5"
+         src="https://admin.cnnbrasil.com.br/wp-content/uploads/sites/12/2025/04/Dia-Nacional-da-Biblioteca.jpg?w=1200&h=900&crop=1"
          alt="pessoa lendo um livro"
          objectFit="cover"
          w="full"

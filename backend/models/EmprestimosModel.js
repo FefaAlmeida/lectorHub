@@ -116,6 +116,16 @@ class EmprestimoModel {
         return rows.map(normalizar);
     }
 
+    // Qualquer registro do livro, em qualquer status. Usado antes de excluir:
+    // a FK é ON DELETE RESTRICT, então o histórico segura a exclusão.
+    static async contarHistoricoDoLivro(idLivro) {
+        const rows = await consultar(
+            'SELECT COUNT(*) AS total FROM emprestimos WHERE id_livro = ?',
+            [idLivro]
+        );
+        return Number(rows[0].total);
+    }
+
     // Impede pedir de novo um livro que o usuário já tem ou já solicitou
     static async possuiAtivoDoLivro(idUsuario, idLivro) {
         const rows = await consultar(
@@ -229,6 +239,11 @@ class EmprestimoModel {
     // Empréstimos concedidos por mês, do mais antigo ao mais recente.
     // A série sai completa (meses sem empréstimo entram com zero) para o
     // gráfico não "pular" períodos e dar impressão errada de continuidade.
+    //
+    // O corte é o PRIMEIRO DIA do mês mais antigo, não "hoje menos N meses".
+    // Com CURDATE() a janela começava no dia 7 (por exemplo), enquanto a série
+    // exibia o mês de abril inteiro: a barra mais antiga do gráfico saía
+    // sempre subcontada, faltando os empréstimos do começo daquele mês.
     static async porMes(meses = 6) {
         const mesesSeguro = Math.min(Math.max(parseInt(meses) || 6, 1), 24);
 
@@ -238,7 +253,10 @@ class EmprestimoModel {
                 COUNT(*) AS total
             FROM emprestimos
             WHERE data_emprestimo IS NOT NULL
-              AND data_emprestimo >= DATE_SUB(CURDATE(), INTERVAL ${mesesSeguro - 1} MONTH)
+              AND data_emprestimo >= DATE_SUB(
+                    DATE_FORMAT(CURDATE(), '%Y-%m-01'),
+                    INTERVAL ${mesesSeguro - 1} MONTH
+                  )
             GROUP BY mes
         `);
 
@@ -257,46 +275,171 @@ class EmprestimoModel {
 
     // --- ESCRITA ---
 
+    // O INSERT só grava se as três regras continuarem valendo no instante da
+    // escrita: vaga livre, nenhum pedido ativo do mesmo livro e livro na
+    // estante. O controller já checa antes para dar mensagem boa, mas entre a
+    // checagem e a gravação cabe outra requisição do mesmo usuário — dois
+    // pedidos simultâneos passavam pela verificação e estouravam o limite.
+    // Devolve null quando a condição falhou; o controller traduz para 409.
     static async criarSolicitacao(idUsuario, idLivro) {
         const connection = await getConnection();
         try {
             const [result] = await connection.execute(
-                `INSERT INTO emprestimos (id_livro, id_usuario, status) VALUES (?, ?, 'PENDENTE')`,
-                [idLivro, idUsuario]
+                `INSERT INTO emprestimos (id_livro, id_usuario, status)
+                 SELECT ?, ?, 'PENDENTE' FROM DUAL
+                 WHERE (SELECT COUNT(*) FROM emprestimos
+                          WHERE id_usuario = ? AND status IN ('PENDENTE', 'EMPRESTADO')) < ?
+                   AND NOT EXISTS (SELECT 1 FROM emprestimos
+                                     WHERE id_usuario = ? AND id_livro = ?
+                                       AND status IN ('PENDENTE', 'EMPRESTADO'))
+                   AND (SELECT disponivel FROM livros WHERE id_livro = ?) = 1`,
+                [idLivro, idUsuario, idUsuario, LIMITE_EMPRESTIMOS, idUsuario, idLivro, idLivro]
             );
-            return result.insertId;
+            return result.affectedRows > 0 ? result.insertId : null;
         } finally {
             connection.release();
         }
     }
 
-    // Aprovar marca a data de saída e o prazo; devolver registra a volta.
-    // `prazoDias` já chega validado como inteiro pelo controller.
-    static async atualizarStatus(idEmprestimo, status, prazoDias = PRAZO_DIAS) {
-        let sql;
-        let valores;
+    // Aprovar é uma operação só: o pedido vira empréstimo, o livro sai da
+    // estante e os OUTROS pedidos pendentes do mesmo livro são recusados.
+    //
+    // Sem essa recusa em cascata eles ficavam presos para sempre: o livro já
+    // não está disponível, então aprovar devolve 409, e enquanto isso cada um
+    // continua ocupando uma das vagas do leitor que pediu.
+    //
+    // Tudo numa transação porque os três passos precisam valer juntos — antes
+    // o status e a disponibilidade eram dois UPDATEs soltos no controller.
+    static async aprovar(idEmprestimo, prazoDias = PRAZO_DIAS) {
+        const connection = await getConnection();
 
-        if (status === 'EMPRESTADO') {
-            sql = `UPDATE emprestimos
-                   SET status = 'EMPRESTADO',
-                       data_emprestimo = NOW(),
-                       data_devolucao_prevista = DATE_ADD(NOW(), INTERVAL ? DAY),
-                       data_devolucao_real = NULL
-                   WHERE id_emprestimo = ?`;
-            valores = [prazoDias, idEmprestimo];
-        } else if (status === 'DEVOLVIDO') {
-            sql = `UPDATE emprestimos
-                   SET status = 'DEVOLVIDO', data_devolucao_real = NOW()
-                   WHERE id_emprestimo = ?`;
-            valores = [idEmprestimo];
-        } else {
-            sql = `UPDATE emprestimos SET status = ? WHERE id_emprestimo = ?`;
-            valores = [status, idEmprestimo];
+        try {
+            await connection.beginTransaction();
+
+            // O JOIN com livros faz a checagem de disponibilidade acontecer na
+            // própria escrita: se outro pedido do mesmo livro foi aprovado no
+            // meio do caminho, esta linha simplesmente não é afetada.
+            const [aprovado] = await connection.execute(
+                `UPDATE emprestimos e
+                   JOIN livros l ON l.id_livro = e.id_livro
+                    SET e.status = 'EMPRESTADO',
+                        e.data_emprestimo = NOW(),
+                        e.data_devolucao_prevista = DATE_ADD(NOW(), INTERVAL ? DAY),
+                        e.data_devolucao_real = NULL
+                  WHERE e.id_emprestimo = ?
+                    AND e.status = 'PENDENTE'
+                    AND l.disponivel = 1`,
+                [prazoDias, idEmprestimo]
+            );
+
+            if (aprovado.affectedRows === 0) {
+                await connection.rollback();
+                return { ok: false, recusados: 0 };
+            }
+
+            const [[linha]] = await connection.execute(
+                'SELECT id_livro FROM emprestimos WHERE id_emprestimo = ?',
+                [idEmprestimo]
+            );
+
+            await connection.execute(
+                'UPDATE livros SET disponivel = 0 WHERE id_livro = ?',
+                [linha.id_livro]
+            );
+
+            const [recusa] = await connection.execute(
+                `UPDATE emprestimos SET status = 'RECUSADO'
+                  WHERE id_livro = ? AND status = 'PENDENTE' AND id_emprestimo <> ?`,
+                [linha.id_livro, idEmprestimo]
+            );
+
+            await connection.commit();
+            return { ok: true, recusados: recusa.affectedRows };
+
+        } catch (erro) {
+            await connection.rollback();
+            throw erro;
+        } finally {
+            connection.release();
         }
+    }
 
+    // Devolver também é atômico: o livro volta para a estante no mesmo passo
+    // em que o empréstimo é encerrado.
+    static async registrarDevolucao(idEmprestimo) {
+        const connection = await getConnection();
+
+        try {
+            await connection.beginTransaction();
+
+            const [devolvido] = await connection.execute(
+                `UPDATE emprestimos
+                    SET status = 'DEVOLVIDO', data_devolucao_real = NOW()
+                  WHERE id_emprestimo = ? AND status = 'EMPRESTADO'`,
+                [idEmprestimo]
+            );
+
+            if (devolvido.affectedRows === 0) {
+                await connection.rollback();
+                return false;
+            }
+
+            const [[linha]] = await connection.execute(
+                'SELECT id_livro FROM emprestimos WHERE id_emprestimo = ?',
+                [idEmprestimo]
+            );
+
+            await connection.execute(
+                'UPDATE livros SET disponivel = 1 WHERE id_livro = ?',
+                [linha.id_livro]
+            );
+
+            await connection.commit();
+            return true;
+
+        } catch (erro) {
+            await connection.rollback();
+            throw erro;
+        } finally {
+            connection.release();
+        }
+    }
+
+    // Recusa todos os pedidos pendentes de um livro. Usado quando o admin tira
+    // o livro de circulação pela ficha: sem isso os pendentes viram pedidos
+    // impossíveis de aprovar, segurando vaga de quem pediu.
+    static async recusarPendentesDoLivro(idLivro) {
         const connection = await getConnection();
         try {
-            const [result] = await connection.execute(sql, valores);
+            const [result] = await connection.execute(
+                `UPDATE emprestimos SET status = 'RECUSADO'
+                  WHERE id_livro = ? AND status = 'PENDENTE'`,
+                [idLivro]
+            );
+            return result.affectedRows;
+        } finally {
+            connection.release();
+        }
+    }
+
+    // Mudança simples de status (recusar, cancelar). Aprovar e devolver têm
+    // método próprio porque mexem também no livro.
+    //
+    // `statusEsperado` trava a transição: a linha só muda se ainda estiver no
+    // status que o controller leu. Sem isso, dois cliques em Recusar/Cancelar
+    // sobre a mesma linha aplicavam a mudança duas vezes.
+    static async atualizarStatus(idEmprestimo, status, statusEsperado = null) {
+        const connection = await getConnection();
+        try {
+            const [result] = statusEsperado
+                ? await connection.execute(
+                    'UPDATE emprestimos SET status = ? WHERE id_emprestimo = ? AND status = ?',
+                    [status, idEmprestimo, statusEsperado]
+                )
+                : await connection.execute(
+                    'UPDATE emprestimos SET status = ? WHERE id_emprestimo = ?',
+                    [status, idEmprestimo]
+                );
             return result.affectedRows > 0;
         } finally {
             connection.release();
