@@ -36,6 +36,7 @@ export const categoriaModel = {
                       COUNT(l.id_livro) AS total_livros
                FROM categorias c
                LEFT JOIN livros l ON l.categoria_id = c.id_categoria
+                                 AND l.excluido_em IS NULL
                GROUP BY c.id_categoria, c.nome, c.descricao
                ORDER BY c.nome ASC`
             : `SELECT ${COLUNAS} FROM categorias ORDER BY nome ASC`;
@@ -55,6 +56,7 @@ export const categoriaModel = {
             `SELECT c.id_categoria AS id, c.nome, COUNT(l.id_livro) AS total_livros
              FROM categorias c
              INNER JOIN livros l ON l.categoria_id = c.id_categoria
+                                AND l.excluido_em IS NULL
              GROUP BY c.id_categoria, c.nome
              ORDER BY c.nome ASC`
         );
@@ -71,9 +73,11 @@ export const categoriaModel = {
         return rows[0] || null;
     },
 
+    // Livro excluído (migration 013) não conta: ele saiu do acervo, então não
+    // é motivo para segurar a exclusão da categoria nem para inflar o total.
     async contarLivros(id) {
         const rows = await consultar(
-            'SELECT COUNT(*) AS total FROM livros WHERE categoria_id = ?',
+            'SELECT COUNT(*) AS total FROM livros WHERE categoria_id = ? AND excluido_em IS NULL',
             [id]
         );
         return Number(rows[0].total);

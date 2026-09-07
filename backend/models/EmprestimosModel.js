@@ -31,10 +31,14 @@ const SELECT_COM_LIVRO = `
         cat.nome AS categoria,
         l.ano_publicacao,
         l.capa_url,
+        l.excluido_em AS livro_excluido_em,
         u.nome AS usuario_nome,
         u.email AS usuario_email,
         u.telefone AS usuario_telefone
     FROM emprestimos e
+    -- Sem filtro de excluido_em: livro tirado do acervo (migration 013)
+    -- continua aparecendo no histórico de quem o pegou emprestado, com título
+    -- e capa. É exatamente para isso que a linha do livro não é apagada.
     INNER JOIN livros l ON e.id_livro = l.id_livro
     INNER JOIN categorias cat ON cat.id_categoria = l.categoria_id
     INNER JOIN usuarios u ON e.id_usuario = u.id_usuario
@@ -52,6 +56,9 @@ function normalizar(emprestimo) {
     return {
         ...emprestimo,
         dias_restantes: diasRestantes,
+        // O livro saiu do acervo, mas o empréstimo continua aqui. A tela usa
+        // isso para marcar a linha e não oferecer a ficha, que não existe mais.
+        livro_excluido: Boolean(emprestimo.livro_excluido_em),
         atrasado:
             emprestimo.status === 'EMPRESTADO' &&
             diasRestantes !== null &&
@@ -83,16 +90,6 @@ class EmprestimoModel {
         return Number(rows[0].total);
     }
 
-    // Quantos pedidos/empréstimos ativos um LIVRO tem (bloqueia exclusão)
-    static async contarAtivosDoLivro(idLivro) {
-        const rows = await consultar(
-            `SELECT COUNT(*) AS total FROM emprestimos
-             WHERE id_livro = ? AND status IN ('PENDENTE', 'EMPRESTADO')`,
-            [idLivro]
-        );
-        return Number(rows[0].total);
-    }
-
     // O livro está na mão de alguém agora?
     static async livroEstaEmprestado(idLivro) {
         const rows = await consultar(
@@ -114,16 +111,6 @@ class EmprestimoModel {
             [idUsuario]
         );
         return rows.map(normalizar);
-    }
-
-    // Qualquer registro do livro, em qualquer status. Usado antes de excluir:
-    // a FK é ON DELETE RESTRICT, então o histórico segura a exclusão.
-    static async contarHistoricoDoLivro(idLivro) {
-        const rows = await consultar(
-            'SELECT COUNT(*) AS total FROM emprestimos WHERE id_livro = ?',
-            [idLivro]
-        );
-        return Number(rows[0].total);
     }
 
     // Impede pedir de novo um livro que o usuário já tem ou já solicitou
@@ -191,8 +178,9 @@ class EmprestimoModel {
     static async resumo() {
         const rows = await consultar(`
             SELECT
-                (SELECT COUNT(*) FROM livros) AS livros,
-                (SELECT COUNT(*) FROM livros WHERE disponivel = 1) AS livros_disponiveis,
+                (SELECT COUNT(*) FROM livros WHERE excluido_em IS NULL) AS livros,
+                (SELECT COUNT(*) FROM livros
+                   WHERE disponivel = 1 AND excluido_em IS NULL) AS livros_disponiveis,
                 (SELECT COUNT(*) FROM usuarios WHERE tipo = 'cliente') AS usuarios,
                 (SELECT COUNT(*) FROM emprestimos WHERE status = 'PENDENTE') AS pendentes,
                 (SELECT COUNT(*) FROM emprestimos WHERE status = 'EMPRESTADO') AS emprestados,
@@ -215,6 +203,8 @@ class EmprestimoModel {
     // Ranking de livros por número de empréstimos já concedidos.
     // Conta EMPRESTADO e DEVOLVIDO: pedido recusado ou cancelado nunca virou
     // empréstimo, e contá-lo inflaria a popularidade do livro.
+    // Livro excluído fica de fora: o painel usa este ranking para decidir o que
+    // repor, e não há o que repor num título que saiu do acervo.
     static async maisEmprestados(limite = 5) {
         const limiteSeguro = Math.min(Math.max(parseInt(limite) || 5, 1), 20);
 
@@ -228,6 +218,7 @@ class EmprestimoModel {
             FROM emprestimos e
             INNER JOIN livros l ON l.id_livro = e.id_livro
             WHERE e.status IN ('EMPRESTADO', 'DEVOLVIDO')
+              AND l.excluido_em IS NULL
             GROUP BY l.id_livro, l.titulo, l.autor, l.capa_url
             ORDER BY total DESC, l.titulo ASC
             LIMIT ${limiteSeguro}
@@ -292,7 +283,9 @@ class EmprestimoModel {
                    AND NOT EXISTS (SELECT 1 FROM emprestimos
                                      WHERE id_usuario = ? AND id_livro = ?
                                        AND status IN ('PENDENTE', 'EMPRESTADO'))
-                   AND (SELECT disponivel FROM livros WHERE id_livro = ?) = 1`,
+                   AND EXISTS (SELECT 1 FROM livros
+                                 WHERE id_livro = ? AND disponivel = 1
+                                   AND excluido_em IS NULL)`,
                 [idLivro, idUsuario, idUsuario, LIMITE_EMPRESTIMOS, idUsuario, idLivro, idLivro]
             );
             return result.affectedRows > 0 ? result.insertId : null;

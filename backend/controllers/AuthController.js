@@ -2,7 +2,8 @@ import jwt from 'jsonwebtoken';
 import UsuarioModel from '../models/UsuarioModel.js';
 import { JWT_CONFIG } from '../config/jwt.js';
 import { setAuthCookie, clearAuthCookie } from '../utils/authCookie.js';
-import { enviarEmail } from '../utils/email.js';
+import { enviarEmailEmSegundoPlano } from '../utils/email.js';
+import { montarEmailRedefinicaoSenha } from '../utils/emailRedefinicaoSenha.js';
 import { erro, erroInterno } from '../utils/resposta.js';
 
 const ehTexto = (v) => typeof v === 'string';
@@ -128,33 +129,16 @@ class AuthController {
             const frontendUrl = process.env.FRONTEND_ORIGIN || 'http://localhost:3000';
             const linkRedefinicao = `${frontendUrl}/redefinir-senha?token=${token}`;
 
-            try {
-                await enviarEmail({
-                    para: usuario.email,
-                    assunto: 'Redefinição de senha - LectorHub',
-                    texto: `Olá ${usuario.nome},\n\nRecebemos uma solicitação para redefinir sua senha.\n\nAcesse o link abaixo para criar uma nova senha:\n${linkRedefinicao}\n\nEste link expira em 15 minutos e só pode ser usado uma vez.\n\nSe você não solicitou isso, ignore este e-mail.\n\nAtenciosamente,\nEquipe LectorHub`,
-                    html: `
-                        <div style="font-family: Arial, sans-serif; color: #221f20;">
-                            <h2 style="color: #febd17;">Olá ${usuario.nome},</h2>
-                            <p>Recebemos uma solicitação para redefinir sua senha.</p>
-                            <p>Clique no botão abaixo para criar uma nova senha:</p>
-                            <p>
-                                <a href="${linkRedefinicao}" style="display: inline-block; background: #febd17; color: #221f20; padding: 14px 22px; border-radius: 10px; text-decoration: none; font-weight: bold;">
-                                    Redefinir senha
-                                </a>
-                            </p>
-                            <p>Este link expira em 15 minutos e só pode ser usado uma vez.</p>
-                            <p>Se você não solicitou isso, ignore este e-mail.</p>
-                            <br>
-                            <p>Atenciosamente,<br><strong>Equipe LectorHub</strong></p>
-                        </div>
-                    `,
-                });
-            } catch (erroEnvio) {
-                // Loga, mas não muda a resposta: o cliente não precisa saber
-                // se o e-mail existe ou se o SMTP falhou.
-                console.error('Erro ao enviar e-mail de redefinição:', erroEnvio);
-            }
+            const { assunto, texto, html } = montarEmailRedefinicaoSenha({
+                nome: usuario.nome,
+                email: usuario.email,
+                link: linkRedefinicao
+            });
+
+            // Sem await: a resposta é a mesma com ou sem envio, então esperar o
+            // SMTP só serviria para travar a tela quando a rede bloqueia a
+            // porta. A falha fica no console do backend.
+            enviarEmailEmSegundoPlano({ para: usuario.email, assunto, texto, html });
 
             return res.status(200).json({
                 sucesso: true,

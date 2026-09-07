@@ -41,12 +41,14 @@ async function conferir() {
     `);
 
     // Suspeito: ninguém está com o livro, mas ele não aparece para empréstimo.
+    // Livro excluído (migration 013) é indisponível de propósito e fica de fora.
     const foraSemEmprestimo = await consultar(`
         SELECT l.id_livro, l.titulo,
                (SELECT COUNT(*) FROM emprestimos e
                  WHERE e.id_livro = l.id_livro AND e.status = 'PENDENTE') AS pendentes
         FROM livros l
         WHERE l.disponivel = 0
+          AND l.excluido_em IS NULL
           AND NOT EXISTS (SELECT 1 FROM emprestimos e
                            WHERE e.id_livro = l.id_livro AND e.status = 'EMPRESTADO')
         ORDER BY l.titulo

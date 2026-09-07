@@ -23,7 +23,14 @@ function obterTransporter() {
             auth: {
                 user: process.env.EMAIL_USER,
                 pass: process.env.EMAIL_PASS
-            }
+            },
+            // Rede que bloqueia a porta SMTP (escola, empresa) costuma
+            // descartar os pacotes em silêncio em vez de recusar a conexão.
+            // Sem estes limites o nodemailer espera os padrões dele — 2min
+            // para conectar e 10min de socket — antes de desistir.
+            connectionTimeout: 5000,
+            greetingTimeout: 5000,
+            socketTimeout: 15000
         });
     }
 
@@ -47,7 +54,7 @@ export async function enviarEmail({ para, assunto, texto, html }) {
     }
 
     await obterTransporter().sendMail({
-        from: process.env.EMAIL_FROM || 'Luminar <nao-responda@luminar.com.br>',
+        from: process.env.EMAIL_FROM || 'LectorHub <nao-responda@lectorhub.com.br>',
         to: para,
         subject: assunto,
         text: texto,
@@ -55,4 +62,17 @@ export async function enviarEmail({ para, assunto, texto, html }) {
     });
 
     return { enviado: true };
+}
+
+/**
+ * Dispara o envio sem segurar quem chamou.
+ * Esperar o SMTP trava a resposta HTTP — e, com ela, a tela do usuário —
+ * pelo tempo do timeout sempre que a rede bloqueia a porta. Como a resposta
+ * da API é a mesma com ou sem envio (não revelamos se o e-mail existe), não
+ * há motivo para esperar: a falha vai só para o console do backend.
+ */
+export function enviarEmailEmSegundoPlano(mensagem) {
+    enviarEmail(mensagem).catch((erroEnvio) => {
+        console.error('Erro ao enviar e-mail:', erroEnvio);
+    });
 }

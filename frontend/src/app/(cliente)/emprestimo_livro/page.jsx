@@ -179,9 +179,19 @@ function CardEmprestimo({ emprestimo, onVerDetalhes, onCancelar, cancelando }) {
             <Heading fontSize={TITULO_CARTAO} color={TEXT_DARK} fontFamily={FONTE_TITULO}>
               {emprestimo.titulo}
             </Heading>
-            <Text fontSize="sm" color={TEXT_LIGHT} pb={3}>
+            <Text fontSize="sm" color={TEXT_LIGHT} pb={emprestimo.livro_excluido ? 1.5 : 3}>
               {emprestimo.autor}
             </Text>
+
+            {/* O livro saiu do acervo, mas o empréstimo continua no histórico.
+                Sem esta linha o leitor vê um título que não acha mais na busca
+                e o botão de detalhes leva a uma ficha que não existe. */}
+            {emprestimo.livro_excluido && (
+              <Flex align="center" gap={2} fontSize="xs" color={TEXT_LIGHT} pb={3}>
+                <Box color={TEXT_LIGHT}><FiXCircle size={14} /></Box>
+                <Text>Este livro não faz mais parte do acervo.</Text>
+              </Flex>
+            )}
 
             <Flex align="center" gap={2} fontSize="sm" color={TEXT_LIGHT}>
               <Box color={PRIMARY}><FiCalendar size={16} /></Box>
@@ -229,17 +239,19 @@ function CardEmprestimo({ emprestimo, onVerDetalhes, onCancelar, cancelando }) {
         </Flex>
 
         <Flex direction="column" gap={2}>
-          <Button
-            variant="outline"
-            borderColor={PRIMARY}
-            color={PRIMARY}
-            size="md"
-            px={6}
-            _hover={{ bg: PRIMARY, color: '#FFFFFF' }}
-            onClick={() => onVerDetalhes(emprestimo.id_livro)}
-          >
-            Ver detalhes
-          </Button>
+          {!emprestimo.livro_excluido && (
+            <Button
+              variant="outline"
+              borderColor={PRIMARY}
+              color={PRIMARY}
+              size="md"
+              px={6}
+              _hover={{ bg: PRIMARY, color: '#FFFFFF' }}
+              onClick={() => onVerDetalhes(emprestimo.id_livro)}
+            >
+              Ver detalhes
+            </Button>
+          )}
 
           {emprestimo.status === 'PENDENTE' && (
             <Button

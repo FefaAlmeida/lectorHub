@@ -221,28 +221,30 @@ export const livroController = {
             const livro = await livroModel.buscarPorId(id);
             if (!livro) return erro(res, 404, 'Livro não encontrado.');
 
-            const ativos = await EmprestimoModel.contarAtivosDoLivro(id);
-            if (ativos > 0) {
-                return erro(res, 409, 'Este livro tem pedidos ou empréstimos em andamento e não pode ser excluído.', 'LIVRO_EM_USO');
+            // Só um caso impede a exclusão: o exemplar está fisicamente com
+            // alguém. Tirá-lo do acervo agora deixaria uma devolução pendente
+            // sem livro para voltar.
+            if (await EmprestimoModel.livroEstaEmprestado(id)) {
+                return erro(res, 409, 'Este livro está emprestado. Registre a devolução antes de excluí-lo.', 'LIVRO_EMPRESTADO');
             }
 
-            // A FK de emprestimos.id_livro é ON DELETE RESTRICT: excluir um
-            // livro já emprestado alguma vez apagaria as devoluções
-            // registradas, o ranking de mais emprestados e o histórico de
-            // cada leitor. Se ele tem passado, fica no acervo.
-            const historico = await EmprestimoModel.contarHistoricoDoLivro(id);
-            if (historico > 0) {
-                return erro(
-                    res,
-                    409,
-                    `Este livro já foi emprestado ${historico} ${historico === 1 ? 'vez' : 'vezes'}. Excluí-lo apagaria esse histórico — edite a ficha ou marque-o como indisponível.`,
-                    'LIVRO_COM_HISTORICO'
-                );
-            }
+            // Pedido ainda na fila não segura a exclusão: ele é recusado, como
+            // já acontece ao tirar o livro de circulação. O leitor vê "Recusado"
+            // no histórico em vez de um pedido preso ocupando uma vaga dele.
+            const recusados = await EmprestimoModel.recusarPendentesDoLivro(id);
 
+            // Exclusão lógica (migration 013): o livro sai do acervo mas a linha
+            // fica, então as devoluções registradas, o ranking de mais
+            // emprestados e o histórico de cada leitor continuam de pé —
+            // qualquer que tenha sido o desfecho do pedido.
             await livroModel.excluir(id);
 
-            return res.status(200).json({ sucesso: true, mensagem: 'Livro excluído.' });
+            return res.status(200).json({
+                sucesso: true,
+                mensagem: recusados > 0
+                    ? `Livro excluído. ${recusados} ${recusados === 1 ? 'pedido pendente foi recusado' : 'pedidos pendentes foram recusados'}.`
+                    : 'Livro excluído.'
+            });
         } catch (error) {
             return erroInterno(res, 'excluirLivro', error);
         }

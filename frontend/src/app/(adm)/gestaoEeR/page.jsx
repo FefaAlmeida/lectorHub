@@ -132,7 +132,15 @@ function GestaoConteudo() {
       >
         {(lista || []).map((e) => (
           <Linha key={e.id_emprestimo}>
-            <Celula><CelulaDupla topo={e.titulo} base={e.autor} /></Celula>
+            {/* O livro pode ter saído do acervo depois do empréstimo: o
+                registro continua aqui, e a etiqueta explica por que o admin
+                não acha mais esse título no catálogo. */}
+            <Celula>
+              <CelulaDupla
+                topo={e.titulo}
+                base={e.livro_excluido ? `${e.autor} · fora do acervo` : e.autor}
+              />
+            </Celula>
             <Celula><CelulaDupla topo={e.usuario_nome} base={e.usuario_email} /></Celula>
 
             {/* Solicitação e empréstimo ocupavam uma coluna cada, e a segunda

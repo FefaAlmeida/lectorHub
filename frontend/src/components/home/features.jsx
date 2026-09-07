@@ -101,16 +101,27 @@ function FeatureCard({ item }) {
      transition={`width 0.45s ${EASE}`}
     />
 
+    {/* `w="full"` porque o VStack centraliza por align-items, o que encolhe o
+        bloco até o tamanho do texto — a segunda linha do título ficava
+        alinhada à esquerda sob a primeira, não centralizada.
+
+        `minH` de duas linhas iguala a caixa do título nos três cartões: com
+        altura livre, "Sem viagem perdida" (uma linha) empurrava sua descrição
+        para cima e ela desalinhava das vizinhas. */}
     <Heading
+     w="full"
+     minH="2.6em"
      fontSize="xl"
      fontWeight="semibold"
      color="gray.900"
      fontFamily="Georgia, 'Source Serif Pro', ui-serif, serif"
+     lineHeight="1.3"
+     textAlign="center"
     >
      {item.title}
     </Heading>
 
-    <Text color="gray.600" lineHeight="tall" fontSize="md" textAlign="center">
+    <Text w="full" color="gray.600" lineHeight="tall" fontSize="md" textAlign="center">
      {item.desc}
     </Text>
    </VStack>

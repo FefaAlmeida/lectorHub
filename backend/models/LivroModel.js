@@ -39,6 +39,12 @@ const COLUNAS = `
 // categoria. Um LEFT aqui esconderia inconsistência em vez de denunciá-la.
 const DE = 'FROM livros l INNER JOIN categorias c ON c.id_categoria = l.categoria_id';
 
+// Livro excluído (migration 013) continua na tabela para o histórico de
+// empréstimos não perder o título, mas não é mais acervo: toda leitura daqui
+// filtra por isso. Quem precisa do livro apagado é a consulta de histórico em
+// EmprestimosModel, que faz o JOIN de propósito sem este filtro.
+const NO_ACERVO = 'l.excluido_em IS NULL';
+
 // Campos que o admin pode gravar (nome no JSON = nome da coluna)
 const CAMPOS_EDITAVEIS = ['titulo', 'autor', 'categoria_id', 'sinopse', 'ano_publicacao', 'capa_url', 'disponivel'];
 
@@ -68,7 +74,7 @@ export const livroModel = {
         const paginaSegura = Math.max(parseInt(pagina) || 1, 1);
         const offset = (paginaSegura - 1) * limiteSeguro;
 
-        const filtros = [];
+        const filtros = [NO_ACERVO];
         const valores = [];
 
         if (busca) {
@@ -112,7 +118,7 @@ export const livroModel = {
     },
 
     async buscarPorId(id) {
-        const rows = await consultar(`SELECT ${COLUNAS} ${DE} WHERE l.id_livro = ?`, [id]);
+        const rows = await consultar(`SELECT ${COLUNAS} ${DE} WHERE l.id_livro = ? AND ${NO_ACERVO}`, [id]);
         return normalizar(rows[0]) || null;
     },
 
@@ -123,7 +129,7 @@ export const livroModel = {
         const rows = await consultar(
             `SELECT l.id_livro AS id, l.titulo, l.autor, l.capa_url, l.disponivel
              ${DE}
-             WHERE l.categoria_id = ? AND l.id_livro != ?
+             WHERE l.categoria_id = ? AND l.id_livro != ? AND ${NO_ACERVO}
              ORDER BY l.titulo ASC
              LIMIT ${limiteSeguro}`,
             [categoriaId, idLivroAtual]
@@ -142,6 +148,7 @@ export const livroModel = {
              ${DE}
              INNER JOIN emprestimos e
                 ON e.id_livro = l.id_livro AND e.status IN ('EMPRESTADO', 'DEVOLVIDO')
+             WHERE ${NO_ACERVO}
              GROUP BY l.id_livro, l.titulo, l.autor, l.categoria_id, c.nome,
                       l.sinopse, l.ano_publicacao, l.disponivel, l.capa_url
              ORDER BY total_emprestimos DESC, l.titulo ASC
@@ -156,7 +163,7 @@ export const livroModel = {
         }
 
         const recentes = await consultar(
-            `SELECT ${COLUNAS} ${DE} ORDER BY l.ano_publicacao DESC, l.titulo ASC LIMIT ${limiteSeguro}`
+            `SELECT ${COLUNAS} ${DE} WHERE ${NO_ACERVO} ORDER BY l.ano_publicacao DESC, l.titulo ASC LIMIT ${limiteSeguro}`
         );
 
         return { criterio: 'recentes', livros: recentes.map(normalizar) };
@@ -203,7 +210,7 @@ export const livroModel = {
         const connection = await getConnection();
         try {
             const [result] = await connection.execute(
-                `UPDATE livros SET ${campos.join(', ')} WHERE id_livro = ?`,
+                `UPDATE livros SET ${campos.join(', ')} WHERE id_livro = ? AND excluido_em IS NULL`,
                 [...valores, id]
             );
             if (result.affectedRows === 0) return null;
@@ -217,10 +224,23 @@ export const livroModel = {
         return this.atualizar(id, { disponivel });
     },
 
+    // Exclusão lógica (migration 013). A linha continua na tabela porque o
+    // histórico depende dela: sem o livro, o empréstimo devolvido do leitor
+    // ficaria sem título e a FK ON DELETE RESTRICT (migration 012) barraria o
+    // DELETE de qualquer forma. Marcado, o livro some do acervo — todas as
+    // leituras filtram por `excluido_em IS NULL` — e o histórico segue inteiro.
+    //
+    // `disponivel = 0` vai junto porque as regras de empréstimo checam essa
+    // coluna: assim nenhum pedido novo entra por um caminho que só olhe ela.
     async excluir(id) {
         const connection = await getConnection();
         try {
-            const [result] = await connection.execute('DELETE FROM livros WHERE id_livro = ?', [id]);
+            const [result] = await connection.execute(
+                `UPDATE livros
+                    SET excluido_em = NOW(), disponivel = 0
+                  WHERE id_livro = ? AND excluido_em IS NULL`,
+                [id]
+            );
             return result.affectedRows > 0;
         } finally {
             connection.release();

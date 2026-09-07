@@ -340,13 +340,14 @@ export default function Cadastrar() {
               textAlign="center"
               fontSize="14px"
               fontWeight="600"
-              color="#4A0E17"
+              color="#1A1A1A"
             >
               Já tem uma conta?{" "}
               <Box
                 as="span"
                 cursor="pointer"
                 fontWeight="700"
+                color="#4A0E17"
                 _hover={{
                   textDecoration: "underline",
                 }}
