@@ -72,7 +72,7 @@ function Logar() {
         const destino =
           nextSeguro ||
           (response?.dados?.usuario?.tipo === "admin"
-            ? "/catalogoDeLivros"
+            ? "/inicioAdm"
             : "/inicio");
 
         setTimeout(() => {
