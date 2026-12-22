@@ -16,8 +16,9 @@ package-lock.json
 !/frontend/.yarn/versions
 
 # Arquivos de ambiente
-/frontend/.env*
-/backend/.env*
+.env
+.env.*
+!.env.example
 
 # Logs
 /frontend/npm-debug.log*
@@ -44,4 +45,15 @@ package-lock.json
 # Misc
 .DS_Store
 *.pem
-.env*
+
+# Chaves privadas, bancos locais e backups
+*.key
+*.p12
+*.pfx
+*.secret
+*.db
+*.sqlite
+*.sqlite3
+*.dump
+*.bak
+*.backup
